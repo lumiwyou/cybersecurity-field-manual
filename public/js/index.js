@@ -1,5 +1,6 @@
 // Tree: [id, title, text, [terms], children?]
-const T = [
+// TODO: move to package data file
+const Tree = [
   [
     "start",
     "How to use this manual",
@@ -521,6 +522,9 @@ const T = [
     ],
   ],
 ];
+
+// Future Changes Notes
+// TODO: move  to package data file
 const FUT = {
   cia: "Trend: resilience (recovering fast) and safety are joining the triad as explicit goals, especially for OT and regulated products.",
   social:
@@ -583,60 +587,95 @@ const FUT = {
   roles:
     "Trend: NICE v2.2.0 added OT cybersecurity engineering and supply chain risk roles. Detection engineering and AI security are growing specialisms.",
 };
-const $ = (s) => document.querySelector(s),
-  A = $("#a");
-let done = {},
-  flat = [],
+
+// Wrapper for querySelector
+const querySelect = (s) => document.querySelector(s),
+  A = querySelect("#a");
+  
+let doneReading = {}, // Likely contains data about completed learning
+  flat = [], // Likely just contains all treeItems as a flat array without depth
   byId = {},
-  parent = {};
+  parent = {}; // Holds parent list during recursive enumeration
+
+// On page rendering loads data from localStorage
 try {
-  done = JSON.parse(localStorage.getItem("csdone") || "{}");
+  doneReading = JSON.parse(localStorage.getItem("csdone") || "{}");
 } catch (e) {}
+
+// Saves data to localStorage
 function save() {
   try {
-    localStorage.setItem("csdone", JSON.stringify(done));
+    localStorage.setItem("csdone", JSON.stringify(doneReading));
   } catch (e) {}
 }
-(function idx(l, p) {
-  l.forEach((n) => {
-    byId[n[0]] = n;
-    parent[n[0]] = p;
-    flat.push(n);
-    if (n[4]) idx(n[4], n[0]);
-  });
-})(T, null);
+
+// On page render runs following
+(
+  // treeListRecursor takes Tree and Children Tree
+  // p - parent tree list
+  // l - tree [item] list
+  function treeListRecursor(list, parentList) 
+  {
+    list.forEach((treeItem) => { // For n in T
+      byId[treeItem[0]] = treeItem;
+      parent[treeItem[0]] = parentList;
+      flat.push(treeItem);
+      if (treeItem[4]) treeListRecursor(treeItem[4], treeItem[0]); // Recurses if children
+    });
+  })
+(Tree, null); // Feeds Tree,null to treeListRecursor at page render
+
+// Default starter sections, not part of the guide pkg
 const SP = ["start", "map", "ahead", "track", "deps", "notes"];
-const leaves = flat.filter((n) => !n[4] && !SP.includes(n[0]));
-function build(l) {
-  return l
+
+const leaves = flat.filter(
+  // Filters out tree items with depth (has children in element 3)
+  (n) => !n[4] && !SP.includes(n[0]) // Also filters for items that arent in the SP-sections
+  );
+
+// Builds the tree in the sidebar
+function buildSidebarTree(treeList) {
+  return treeList
     .map((n) => {
       const k = n[4];
-      return `<li data-id="${n[0]}"${k ? ' class="closed"' : ""}><div class="row${k ? " dom" : ""}" tabindex="0" role="treeitem" data-id="${n[0]}"><span class="tg">${k ? "▸" : "•"}</span><span>${n[1]}</span><span class="ck"></span></div>${k ? '<ul class="t">' + build(k) + "</ul>" : ""}</li>`;
+      return `<li data-id="${n[0]}"${k ? ' class="closed"' : ""}><div class="row${k ? " dom" : ""}" tabindex="0" role="treeitem" data-id="${n[0]}"><span class="tg">${k ? "▸" : "•"}</span><span>${n[1]}</span><span class="ck"></span></div>${k ? '<ul class="t">' + buildSidebarTree(k) + "</ul>" : ""}</li>`;
     })
-    .join("");
+    .join("");// Returns listElement(s) joined by ""
 }
-$("#tree").innerHTML = build(T);
+
+// On page render, loads and renders sidebar tree structure
+querySelect("#tree").innerHTML = buildSidebarTree(Tree);
+
+// Likely marks row in tree sidebar
 function mark() {
-  document.querySelectorAll(".row").forEach((r) => {
-    const id = r.dataset.id,
-      n = byId[id];
-    let c = "";
-    if (n[4]) {
+  // Gets all rows from tree list
+  document.querySelectorAll(".row").forEach((row) => {
+    const id = row.dataset.id,
+      treeListItem = byId[id]; // byid used to get tree list items by id
+    let markCharacter = ""; // mark?
+    
+    // If depth
+    if (treeListItem[4]) {
       const ls = leaves.filter((x) => x[0] !== id && isUnder(x[0], id));
-      const d = ls.filter((x) => done[x[0]]).length;
-      c = d + "/" + ls.length;
-    } else if (!SP.includes(id)) c = (done[id] ? "✓ " : "") + "●";
-    const k = r.querySelector(".ck");
-    k.textContent = c;
-    k.style.color = !n[4] && !SP.includes(id) ? COL[stat(id)] : "";
+      const d = ls.filter((x) => doneReading[x[0]]).length;
+      markCharacter = d + "/" + ls.length;
+    } 
+    else if (!SP.includes(id)) markCharacter = (doneReading[id] ? "✓ " : "") + "●";
+    
+    const k = row.querySelector(".ck");
+    k.textContent = markCharacter;
+    k.style.color = !treeListItem[4] && !SP.includes(id) ? COL[stat(id)] : "";
   });
-  const p = leaves.filter((x) => done[x[0]]).length;
-  $("#prog i").style.width = (100 * p) / leaves.length + "%";
+  const p = leaves.filter((x) => doneReading[x[0]]).length;
+  querySelect("#prog i").style.width = (100 * p) / leaves.length + "%";
 }
+
+// Unknown utility function
 function isUnder(id, anc) {
-  for (let p = parent[id]; p; p = parent[p]) if (p === anc) return true;
+  for (let parentId = parent[id]; parentId; parentId = parent[parentId]) if (parentId === anc) return true;
   return false;
 }
+
 function show(id) {
   const n = byId[id] || byId.start;
   id = n[0];
@@ -659,15 +698,15 @@ function show(id) {
   const i = flat.indexOf(n),
     pv = flat[i - 1],
     nx = flat[i + 1];
-  h += `<div class="bar">${!n[4] && !SP.includes(id) ? `<button class="p" id="dn">${done[id] ? "Marked as read ✓ (undo)" : "Mark as read"}</button>` : ""}${pv ? `<button data-go="${pv[0]}">Previous: ${pv[1]}</button>` : ""}${nx ? `<button data-go="${nx[0]}">Next: ${nx[1]}</button>` : ""}</div>`;
+  h += `<div class="bar">${!n[4] && !SP.includes(id) ? `<button class="p" id="dn">${doneReading[id] ? "Marked as read ✓ (undo)" : "Mark as read"}</button>` : ""}${pv ? `<button data-go="${pv[0]}">Previous: ${pv[1]}</button>` : ""}${nx ? `<button data-go="${nx[0]}">Next: ${nx[1]}</button>` : ""}</div>`;
   A.innerHTML = h;
-  document.title = n[1] + " | Cybersecurity Field Manual";
+  document.title = n[1] + " | Field Study Manual";
   scrollTo(0, 0);
   document.body.classList.remove("open");
-  const d = $("#dn");
+  const d = querySelect("#dn");
   if (d)
     d.onclick = () => {
-      done[id] = !done[id];
+      doneReading[id] = !doneReading[id];
       save();
       mark();
       show(id);
@@ -675,6 +714,7 @@ function show(id) {
   if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
   mark();
 }
+
 document.addEventListener("click", (e) => {
   const g = e.target.closest("[data-go]");
   if (g) {
@@ -692,6 +732,7 @@ document.addEventListener("click", (e) => {
     show(r.dataset.id);
   }
 });
+
 document.addEventListener("keydown", (e) => {
   if (
     (e.key === "Enter" || e.key === " ") &&
@@ -701,8 +742,9 @@ document.addEventListener("keydown", (e) => {
     show(e.target.dataset.id);
   }
 });
-$("#menu").onclick = () => document.body.classList.toggle("open");
-$("#q").oninput = (e) => {
+
+querySelect("#menu").onclick = () => document.body.classList.toggle("open");
+querySelect("#q").oninput = (e) => {
   const v = e.target.value.toLowerCase().trim();
   document.querySelectorAll("#tree li").forEach((li) => {
     const n = byId[li.dataset.id];
@@ -722,7 +764,10 @@ $("#q").oninput = (e) => {
     if (v && n[4]) li.classList.remove("closed");
   });
 };
+
 addEventListener("hashchange", () => show(location.hash.slice(1)));
+
+// Colors
 const COL = {
     new: "#8a96a0",
     read: "#5b8def",
@@ -731,6 +776,7 @@ const COL = {
     strong: "#2e9e6a",
     stale: "#9b59b6",
   },
+  // Labels
   LAB = {
     new: "Not started",
     read: "Read, not rated",
@@ -740,6 +786,9 @@ const COL = {
     stale: "Review due (30+ days)",
   },
   DAY = 864e5;
+  
+// Dependency matrix map
+// TODO: Move to package data file
 const PRE = {
   data: ["cia"],
   models: ["cia", "authz"],
@@ -785,34 +834,39 @@ const PRE = {
   aiuse: ["mal"],
   pqc: ["asym", "pki"],
 };
-let S = { conf: {}, notes: {} };
+
+let state = { conf: {}, notes: {} };
+
 try {
-  S = Object.assign(S, JSON.parse(localStorage.getItem("csstate") || "{}"));
+  state = Object.assign(state, JSON.parse(localStorage.getItem("csstate") || "{}"));
 } catch (e) {}
-function saveS() {
+function saveState() {
   try {
-    localStorage.setItem("csstate", JSON.stringify(S));
+    localStorage.setItem("csstate", JSON.stringify(state));
   } catch (e) {}
 }
+
 const E = (s) =>
   String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const cur = (id) => {
-    const h = S.conf[id];
+    const h = state.conf[id];
     return h && h.length ? h[h.length - 1][1] : 0;
   },
   lastT = (id) => {
-    const h = S.conf[id];
+    const h = state.conf[id];
     return h && h.length ? h[h.length - 1][0] : 0;
   };
+
 function stat(id) {
   const c = cur(id);
-  if (!c) return done[id] ? "read" : "new";
+  if (!c) return doneReading[id] ? "read" : "new";
   if (c <= 2) return "weak";
   if (c === 3) return "ok";
   return Date.now() - lastT(id) > 30 * DAY ? "stale" : "strong";
 }
 const lk = (id) =>
   `<a data-go='${id}' style='color:var(--acc);cursor:pointer'>${E(byId[id][1])}</a>`;
+
 function spark(p, w, h, m) {
   m = m || 5;
   if (!p.length)
@@ -847,17 +901,17 @@ const mini = (p) => {
   return `<svg viewBox='0 0 120 28' width='120' height='28'><polyline fill='none' stroke='var(--acc)' stroke-width='1.5' points='${p.map((q) => X(q[0]) + "," + Y(q[1])).join(" ")}'/></svg>`;
 };
 function panel(id) {
-  const hs = S.conf[id] || [],
+  const hs = state.conf[id] || [],
     c = cur(id),
     pre = PRE[id] || [],
     un = Object.keys(PRE).filter((k) => PRE[k].includes(id)),
     weak = pre.filter((p) => cur(p) < 3);
-  return `<div class='trk'><h3>Your progress</h3><div class='conf'>${[1, 2, 3, 4, 5].map((i) => `<button data-act='conf' data-id='${id}' data-v='${i}'${i === c ? " class='p'" : ""}>${i}</button>`).join("")}</div><p class='sm'>Rate how well you know this: 1 is new to you, 5 means you could teach it. Status: <b style='color:${COL[stat(id)]}'>${LAB[stat(id)]}</b></p>${spark(hs, 520, 110)}${pre.length ? `<p class='sm'>Prerequisites: ${pre.map(lk).join(", ")}${weak.length ? ` <b style='color:${COL.weak}'>Revisit first: ${weak.map(lk).join(", ")}</b>` : ""}</p>` : ""}${un.length ? `<p class='sm'>Unlocks: ${un.map(lk).join(", ")}</p>` : ""}<h3>Your notes</h3><textarea id='nt' data-id='${id}' rows='5' placeholder='Write notes for this topic'>${E(S.notes[id] || "")}</textarea></div>`;
+  return `<div class='trk'><h3>Your progress</h3><div class='conf'>${[1, 2, 3, 4, 5].map((i) => `<button data-act='conf' data-id='${id}' data-v='${i}'${i === c ? " class='p'" : ""}>${i}</button>`).join("")}</div><p class='sm'>Rate how well you know this: 1 is new to you, 5 means you could teach it. Status: <b style='color:${COL[stat(id)]}'>${LAB[stat(id)]}</b></p>${spark(hs, 520, 110)}${pre.length ? `<p class='sm'>Prerequisites: ${pre.map(lk).join(", ")}${weak.length ? ` <b style='color:${COL.weak}'>Revisit first: ${weak.map(lk).join(", ")}</b>` : ""}</p>` : ""}${un.length ? `<p class='sm'>Unlocks: ${un.map(lk).join(", ")}</p>` : ""}<h3>Your notes</h3><textarea id='nt' data-id='${id}' rows='5' placeholder='Write notes for this topic'>${E(state.notes[id] || "")}</textarea></div>`;
 }
 function gSeries() {
   const ev = [];
-  Object.keys(S.conf).forEach((id) =>
-    S.conf[id].forEach((x) => ev.push([x[0], id, x[1]])),
+  Object.keys(state.conf).forEach((id) =>
+    state.conf[id].forEach((x) => ev.push([x[0], id, x[1]])),
   );
   ev.sort((a, b) => a[0] - b[0]);
   const c = {},
@@ -874,36 +928,37 @@ function gSeries() {
 const dump = () =>
   JSON.stringify(
     {
-      app: "cybersecurity-field-manual",
+      app: "field-study-manual",
       version: 1,
       exported: new Date().toISOString(),
-      read: done,
-      ratings: S.conf,
-      notes: S.notes,
+      read: doneReading,
+      ratings: state.conf,
+      notes: state.notes,
     },
     null,
     2,
   );
+
 async function exp() {
-  const m = $("#msg");
+  const m = querySelect("#msg");
   try {
     const d = await claude.use("downloads");
     if (!d) {
-      $("#imt").value = dump();
+      querySelect("#imt").value = dump();
       m.textContent =
         "File saving is unavailable here. Copy the JSON from the box below.";
       return;
     }
     await d.save({
       filename:
-        "cybersecurity-progress-" +
+        "subject-progress-" +
         new Date().toISOString().slice(0, 10) +
         ".json",
       data: dump(),
     });
     m.textContent = "Export complete.";
   } catch (e) {
-    $("#imt").value = dump();
+    querySelect("#imt").value = dump();
     m.textContent =
       e && e.code === "declined"
         ? "Save cancelled. The JSON is in the box below if you need it."
@@ -913,7 +968,7 @@ async function exp() {
 function imp(txt) {
   try {
     const j = JSON.parse(txt);
-    if (!j || j.app !== "cybersecurity-field-manual") throw 0;
+    if (!j || j.app !== "field-study-manual") throw 0;
     const nd = {},
       nc = {},
       nn = {};
@@ -932,16 +987,16 @@ function imp(txt) {
       if (byId[k] && typeof j.notes[k] === "string")
         nn[k] = j.notes[k].slice(0, 20000);
     });
-    done = nd;
-    S.conf = nc;
-    S.notes = nn;
+    doneReading = nd;
+    state.conf = nc;
+    state.notes = nn;
     save();
-    saveS();
+    saveState();
     show("track");
-    $("#msg").textContent =
+    querySelect("#msg").textContent =
       "Import complete. Your data was replaced by the file.";
   } catch (e) {
-    const m = $("#msg");
+    const m = querySelect("#msg");
     if (m)
       m.textContent =
         "That does not look like an export from this guide. Nothing was changed.";
@@ -973,7 +1028,7 @@ const PG = {
       )}</p><h3>Average confidence over time</h3>${spark(p1, 560, 130, 5)}<h3>Topics rated 4 or 5 over time</h3>${spark(p2, 560, 130, leaves.length)}<h3>Needs more learning</h3>${need.length ? `<ul class='kids'>${need.map((n) => `<li>${lk(n[0])} <span class='sm'>${LAB[stat(n[0])]}</span></li>`).join("")}</ul>` : "<p class='sm'>Nothing flagged yet.</p>"}<h3>Suggested next (prerequisites rated 3 or more)</h3>${nxt.length ? `<ul class='kids'>${nxt.map((n) => `<li>${lk(n[0])}</li>`).join("")}</ul>` : "<p class='sm'>Rate some topics to get suggestions.</p>"}<h3>Every topic</h3><div style='overflow-x:auto'><table class='tt'>${leaves
       .map((n) => {
         const id = n[0];
-        return `<tr><td>${lk(id)}${S.notes[id] ? " ✎" : ""}</td><td style='color:${COL[stat(id)]}'>● ${LAB[stat(id)]}</td><td>${cur(id) || "-"}</td><td>${mini(S.conf[id] || [])}</td></tr>`;
+        return `<tr><td>${lk(id)}${state.notes[id] ? " ✎" : ""}</td><td style='color:${COL[stat(id)]}'>● ${LAB[stat(id)]}</td><td>${cur(id) || "-"}</td><td>${mini(state.conf[id] || [])}</td></tr>`;
       })
       .join(
         "",
@@ -1023,11 +1078,11 @@ const PG = {
       .join("")}</p><div style='overflow-x:auto'>${s}</svg></div>`;
   },
   notes: () => {
-    const L = flat.filter((n) => S.notes[n[0]] && S.notes[n[0]].trim());
+    const L = flat.filter((n) => state.notes[n[0]] && state.notes[n[0]].trim());
     return L.length
       ? L.map(
           (n) =>
-            `<div class='ahead' style='border-left-color:var(--line)'><b>${lk(n[0])}</b><p style='white-space:pre-wrap'>${E(S.notes[n[0]])}</p></div>`,
+            `<div class='ahead' style='border-left-color:var(--line)'><b>${lk(n[0])}</b><p style='white-space:pre-wrap'>${E(state.notes[n[0]])}</p></div>`,
         ).join("")
       : "<p class='sm'>No notes yet. Open any topic and write in the notes box at the bottom of the page.</p>";
   },
@@ -1038,23 +1093,23 @@ document.addEventListener("click", (e) => {
   const a = b.dataset.act,
     id = b.dataset.id;
   if (a === "conf") {
-    (S.conf[id] = S.conf[id] || []).push([Date.now(), +b.dataset.v]);
-    done[id] = true;
+    (state.conf[id] = state.conf[id] || []).push([Date.now(), +b.dataset.v]);
+    doneReading[id] = true;
     save();
-    saveS();
-    $(".trk").outerHTML = panel(id);
+    saveState();
+    querySelect(".trk").outerHTML = panel(id);
     mark();
   } else if (a === "export") exp();
   else if (a === "copy") {
-    $("#imt").value = dump();
-    $("#imt").select();
-  } else if (a === "import") imp($("#imt").value);
+    querySelect("#imt").value = dump();
+    querySelect("#imt").select();
+  } else if (a === "import") imp(querySelect("#imt").value);
 });
 document.addEventListener("input", (e) => {
   const t = e.target;
   if (t.id === "nt") {
-    S.notes[t.dataset.id] = t.value;
-    saveS();
+    state.notes[t.dataset.id] = t.value;
+    saveState();
   }
 });
 document.addEventListener("change", (e) => {
