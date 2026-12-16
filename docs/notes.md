@@ -1,2 +1,0 @@
-- FUT: Future, Trend, Dated information note
-- Tree: Tree of articles (subject to reformatting)
