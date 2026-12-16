@@ -1,0 +1,19 @@
+{
+  "name": "cybersecurity-field-manual",
+  "version": "1.0.0",
+  "description": "A study guide book with learning tracking",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lumiwyou/cybersecurity-field-manual.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/lumiwyou/cybersecurity-field-manual/issues"
+  },
+  "homepage": "https://github.com/lumiwyou/cybersecurity-field-manual#readme"
+}
