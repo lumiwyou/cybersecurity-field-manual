@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>The Cybersecurity Field Manual</title>
+    <meta
+      name="claude:search"
+      content="An interactive cybersecurity study book. A collapsible topic tree covers foundations, networking, cryptography, identity, application security, offensive and defensive security, cloud, and governance, with a short study text and key terms for each topic, plus AI security, OT/ICS and post-quantum topics, a map to the major standards, a looking-ahead note with key dates on each topic, a progress tracker with graphs, a prerequisite map, personal notes, and JSON export and import. Progress checkmarks and search included. Similar to a roadmap or textbook for learning infosec."
+    />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <link rel="stylesheet" href="css/index.css">
+  </head>
+  <body>
+    <button id="menu" aria-label="Toggle topic tree">Topics</button>
+    <nav aria-label="Topic tree">
+      <h1>The Cybersecurity Field Manual</h1>
+      <p class="sub">A study tree with a reading for every topic.</p>
+      <input
+        id="q"
+        type="search"
+        placeholder="Search topics and terms"
+        aria-label="Search"
+      />
+      <div id="prog"><i></i></div>
+      <ul class="t" id="tree"></ul>
+    </nav>
+    <main><article id="a"></article></main>
+    <script src="js/index.js"></script>
+  </body>
+</html>
